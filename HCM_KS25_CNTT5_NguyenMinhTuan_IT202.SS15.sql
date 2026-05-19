@@ -1,4 +1,5 @@
 
+
 -- 1. Tạo và sử dụng Cơ sở dữ liệu
 CREATE DATABASE IF NOT EXISTS StudentManagement;
 -- DROP DATABASE StudentManagement;
@@ -103,19 +104,61 @@ SET total_debt = 5000000
 WHERE student_id = 'SV02';
 COMMIT;
 
-DILIMITER $$
+DELIMITER $$
 
 CREATE TRIGGER tg_log_grade_update 
 AFTER UPDATE ON grades
 FOR EACH ROW
 BEGIN
-	IF OLD.score <> NEW.score THEN 
+	IF OLD.score != NEW.score THEN 
 		INSERT INTO grade_log (student_id, old_score, new_score, change_date)
-        VALUE (OLD.student_id, OLD.score, NEW.score, NOW())
+        VALUES (OLD.student_id, OLD.score, NEW.score, NOW());
 	END IF;
 END $$
 
-DILIMITER ;
+DELIMITER ;
+
+DELIMITER //
+
+CREATE PROCEDURE sp_pay_tuition()
+BEGIN 
+	DECLARE v_total_debt DECIMAL(10,2);
+
+	START TRANSACTION;
+	UPDATE students 
+	SET total_debt = total_debt  - 2000000
+	WHERE student_id = 'SV01';
+
+	SELECT total_debt INTO v_total_debt
+	FROM students
+	WHERE student_id = 'SV01';
+
+	IF v_total_debt < 0 THEN 
+		ROLLBACK;
+	ELSE
+		COMMIT;
+	END IF;
+END //
+
+DELIMITER ;
+
+DELIMITER $$
+
+CREATE TRIGGER tg_prevent_pass_update 
+BEFORE  UPDATE ON grades
+FOR EACH ROW
+BEGIN
+	IF OLD.score >= 4  THEN 
+		SIGNAL SQLSTATE '45000' 
+        SET MESSAGE_TEXT = 'Lỗi: ĐIểm >= 4 không được sửa để đảm bảo tính minh bạch';
+	END IF;
+END $$
+
+DELIMITER ;
+
+
+
+
 
 
 
